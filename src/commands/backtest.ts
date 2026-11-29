@@ -31,7 +31,9 @@ const backtest: Command = {
   about: 'replay a review of a merged pull request and compare it with what people commented (GitHub)',
   options: { findings: { type: 'string' }, near: { type: 'string' }, misses: { type: 'string' } },
   async run(env, a) {
-    const ref = parsePrRef(take(a, '<pr>')[0]);
+    const [input] = take(a, '<pr>');
+    if (/^local\/[^#!]+$/.test(input)) throw new Error(`${input} is a local round: backtest replays a merged pull request`);
+    const ref = parsePrRef(input);
     const near = nearOf(str(a, 'near'));
     const host = env.host(ref);
     if (!host.history) throw new Error('backtest reads review history from GitHub only');

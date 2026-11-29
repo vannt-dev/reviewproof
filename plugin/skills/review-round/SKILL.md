@@ -13,6 +13,9 @@ read the message, fix what it names, and run the command again. Do not work arou
 
 1. `reviewproof start <pr>` (a URL, `owner/repo#12`, or `gitlab:group/repo!7`). The checkout
    must be at the PR head: check it out first. Round 2 and later list the carried findings.
+   A branch with no pull request yet: `reviewproof start --local [--base <ref>]` reviews the
+   current branch against its base with no network. Such a round has no `post` and no
+   `gate ci`; its draft is the result.
 2. Read the PR context: title, description, linked issue, earlier comments. Note what the
    author says the change is for.
 3. `reviewproof diff` prints the round diff and counts every changed file as read. For a very

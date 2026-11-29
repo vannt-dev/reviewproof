@@ -77,7 +77,8 @@ export function toSarif(l: Ledger, toolVersion: string, requiredGates?: string[]
             rules: [...rules.values()],
           },
         },
-        versionControlProvenance: [{ repositoryUri: l.pr.url, revisionId: round.head }],
+        // A local round has no repository URI to name.
+        ...(l.pr.host === 'local' ? {} : { versionControlProvenance: [{ repositoryUri: l.pr.url, revisionId: round.head }] }),
         invocations: gates.map((n) => invocationOf(round, n)),
         results: findings.map((f) => resultOf(f, round)),
       },

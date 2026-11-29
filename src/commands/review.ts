@@ -2,38 +2,51 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setActive } from '../active.ts';
 import { changedFiles } from '../diff.ts';
+import { checkoutState } from '../gates.ts';
 import { parsePrRef } from '../hosts.ts';
 import { lintFinding, resolveAt } from '../lint.ts';
 import { allReads } from '../reads.ts';
-import { addFinding, mark, startRound } from '../rounds.ts';
+import { addFinding, mark, startRound, type PrInfo } from '../rounds.ts';
 import { helpersRead, seenByMain } from '../seen.ts';
 import type { Ledger, Location, NewFinding, PrRef } from '../types.ts';
 import {
   assertOpen, bullets, checkoutOf, count, git, lineCounter, locked, mergeBase, openReview, saveChange, str, take,
   type Command, type Env, type Review,
 } from './context.ts';
+import { localRef, resolveLocal } from './local.ts';
 
 const start: Command = {
-  args: '<pr> [--force] [--full]',
-  about: 'next round at the PR head (the checkout on it); --full: diff from the merge-base',
-  options: { force: { type: 'boolean' }, full: { type: 'boolean' } },
+  args: '<pr> | --local [--base REF] [--force] [--full]',
+  about: 'next round at the PR head (the checkout on it), or of the current branch with no PR (--local); --full: diff from the merge-base',
+  options: { force: { type: 'boolean' }, full: { type: 'boolean' }, local: { type: 'boolean' }, base: { type: 'string' } },
   async run(env, a) {
-    const [input] = take(a, '<pr>');
-    const ref = parsePrRef(input);
+    const local = a.values.local === true;
+    if (local && a.positionals.length > 0) throw new Error('--local takes no <pr>: it reviews the current branch');
+    if (!local && str(a, 'base') !== undefined) throw new Error('--base goes with --local: a pull request names its own base');
+    const input = local ? '' : take(a, '<pr> (or --local)')[0];
     const checkout = checkoutOf(env.cwd);
-    const pr = await env.host(ref).resolve(ref);
-    assertAtHead(checkout, ref, pr.head);
+    const ref = local ? localRef(checkout) : parsePrRef(input);
+    // A local round asks git alone: the branch is the head, and no host is called.
+    const pr: PrInfo & { baseRef?: string } = local
+      ? resolveLocal(checkout, ref, str(a, 'base') ?? env.store.load(ref)?.pr.baseRef)
+      : await env.host(ref).resolve(ref);
+    if (!local) assertAtHead(checkout, ref, pr.head);
     // Two starts at once must not both make the same round, nor drop what another command saved.
     const { l, from } = env.store.locked(ref, () => {
       const ledger = env.store.load(ref);
       const from = (a.values.full === true ? undefined : nextFrom(ledger)) ?? mergeBase(checkout, pr.base, pr.head);
       const l = startRound(ledger, ref, pr, from, env.now(), a.values.force === true);
+      if (pr.baseRef !== undefined) l.pr.baseRef = pr.baseRef;
       env.store.save(l);
       return { l, from };
     });
     setActive(env.home, checkout, ref);
     const changed = count(changedFiles(checkout, from, pr.head).length, 'changed file');
-    console.log(`round ${l.rounds.at(-1)?.n} of ${l.pr.url}: head ${pr.head}, ${changed} since ${from}`);
+    const base = pr.baseRef !== undefined ? ` (base ${pr.baseRef})` : '';
+    console.log(`round ${l.rounds.at(-1)?.n} of ${l.pr.url}: head ${pr.head}, ${changed} since ${from}${base}`);
+    if (local && checkoutState(checkout).dirty) {
+      console.log(`note: uncommitted changes are not part of the round (it reviews the commit ${pr.head.slice(0, 7)})`);
+    }
     return 0;
   },
 };

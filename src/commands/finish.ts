@@ -7,19 +7,21 @@ import { inlinePlan, type InlinePlan } from '../inline.ts';
 import type { InlinePosted, Round } from '../types.ts';
 import { verdictBlockers } from '../verdict.ts';
 import {
-  assertOpen, bullets, coverageOf, evidenceOf, locked, mergeBase, openReview, prName, str, take,
+  assertOpen, assertPr, bullets, coverageOf, evidenceOf, locked, mergeBase, openReview, prName, str, take,
   type Command, type Env, type Review,
 } from './context.ts';
+import { localHead } from './local.ts';
 
 type Posted = { id: string; url: string };
 
 // A verdict and a post speak about one head; a push since the round started makes both stale.
 async function assertHead(env: Env, r: Review): Promise<void> {
-  const pr = await env.host(r.ref).resolve(r.ref);
-  if (pr.head.toLowerCase() !== r.round.head.toLowerCase()) {
+  const local = r.ref.host === 'local';
+  const head = local ? localHead(r.checkout, r.ref) : (await env.host(r.ref).resolve(r.ref)).head;
+  if (head.toLowerCase() !== r.round.head.toLowerCase()) {
     throw new Error(
-      `head moved: the PR is at ${pr.head}, round ${r.round.n} reviewed ${r.round.head}; ` +
-        `start the next round with reviewproof start ${r.ledger.pr.url}`,
+      `head moved: ${local ? r.ref.branch : 'the PR'} is at ${head}, round ${r.round.n} reviewed ${r.round.head}; ` +
+        `start the next round with reviewproof start ${local ? '--local' : r.ledger.pr.url}`,
     );
   }
 }
@@ -91,7 +93,7 @@ const post: Command = {
     const approvedBy = (str(a, 'approved-by') ?? '').trim();
     if (approvedBy === '') throw new Error('post needs --approved-by <name of the person who read the draft>');
     const inline = a.values.inline === true;
-    const r = openReview(env);
+    const r = assertPr(openReview(env), 'the note is the draft (reviewproof draft); to post one, open a pull request and start a round on it');
     const { round } = r;
     // A posted round only takes the inline comments it does not have yet, never a second note.
     if (round.post && inline) return inlineAgain(env, r, round.post);
