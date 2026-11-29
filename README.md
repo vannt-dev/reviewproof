@@ -194,6 +194,25 @@ reviewproof mark F1-2 reopened --at src/api/client.ts:91
 reviewproof mark F1-3 withdrawn --evidence "src/api/client.ts:40@3f9c2ab handles it"
 ```
 
+Other commands: `read <file> [--lines a-b]` prints a changed file (or those lines) at the round
+head, numbered, and counts it read, `skip <file> --reason R`
+leaves a changed file out of coverage, `start --force` starts a round at an unchanged head,
+`start --full` diffs from the merge-base, `export --sarif [--out FILE]` writes the latest round as
+SARIF 2.1.0 (to FILE, or to stdout without `--out`) for code-scanning tools,
+`reviewproof --version` (or `-v`) prints the version.
+
+`diff` prints at most 25000 characters per call. Files are printed in order while they fit, and
+only the printed ones count as read. Files that would fit in a later call are listed on stderr:
+`not shown (too long for one call): <files> — run reviewproof diff <files>`. A file whose diff alone
+is larger than the budget is never printed or counted read, not even when it is the only file
+asked for; stderr says `<file>: its diff is larger than one call can show; open it with Read in
+parts (each part is recorded) or print it in parts with reviewproof read <file> --lines a-b`.
+`read` counts only what it printed: a file is never recorded as read without being shown. It
+holds to the same budget (a part larger than one call is refused: read fewer lines), prints a
+deleted file's old content, and says so for a binary file.
+Gate names start with a letter or digit and then hold only letters, digits, `.`, `_` and `-` (for example `test-unit`, not
+`test:unit` or `../x`).
+
 ### Local rounds
 
 A branch with no pull request yet can be reviewed too:
@@ -218,25 +237,6 @@ checks from, and `backtest` takes only a merged pull request. The ledger is kept
 apart from the ledger a pull request of the same branch gets later: findings do not move over.
 Two repositories whose folders have the same name share that key, so do not review the same
 branch name in both.
-
-Other commands: `read <file> [--lines a-b]` prints a changed file (or those lines) at the round
-head, numbered, and counts it read, `skip <file> --reason R`
-leaves a changed file out of coverage, `start --force` starts a round at an unchanged head,
-`start --full` diffs from the merge-base, `export --sarif [--out FILE]` writes the latest round as
-SARIF 2.1.0 (to FILE, or to stdout without `--out`) for code-scanning tools,
-`reviewproof --version` (or `-v`) prints the version.
-
-`diff` prints at most 25000 characters per call. Files are printed in order while they fit, and
-only the printed ones count as read. Files that would fit in a later call are listed on stderr:
-`not shown (too long for one call): <files> — run reviewproof diff <files>`. A file whose diff alone
-is larger than the budget is never printed or counted read, not even when it is the only file
-asked for; stderr says `<file>: its diff is larger than one call can show; open it with Read in
-parts (each part is recorded) or print it in parts with reviewproof read <file> --lines a-b`.
-`read` counts only what it printed: a file is never recorded as read without being shown. It
-holds to the same budget (a part larger than one call is refused: read fewer lines), prints a
-deleted file's old content, and says so for a binary file.
-Gate names start with a letter or digit and then hold only letters, digits, `.`, `_` and `-` (for example `test-unit`, not
-`test:unit` or `../x`).
 
 ### Findings file
 
