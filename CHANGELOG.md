@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/vannt-dev/reviewproof/compare/v0.9.0...v0.10.0) (2026-11-29)
+
+
+### Features
+
+* local rounds for a branch with no pull request (start --local) ([#41](https://github.com/vannt-dev/reviewproof/issues/41)) ([c98a296](https://github.com/vannt-dev/reviewproof/commit/c98a296bff20348cf1ee7c7ad242a6b5f379598c))
+
 ## [0.9.0](https://github.com/vannt-dev/reviewproof/compare/v0.8.0...v0.9.0) (2026-11-24)
 
 
