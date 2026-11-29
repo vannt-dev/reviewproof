@@ -598,6 +598,11 @@
           Stale evidence: with <code>evidence</code> in <code>.reviewproof.json</code>, a screenshot or test report the pull request
           changed before the code it shows changed again is stale. It blocks <code>verdict pass</code> and the draft lists it.
         </p>
+        <p class="note" data-i18n="round.local">
+          No pull request yet? <code>reviewproof start --local</code> reviews the current branch against its base from git alone, with
+          no host call; the ledger is kept under <code>local/&lt;repo&gt;/&lt;branch&gt;</code>. <code>post</code> and
+          <code>gate ci</code> need a pull request and say so.
+        </p>
       </section>
 
       <section id="replay" class="replay">
@@ -792,6 +797,8 @@
           'ref.4.h': 'Đăng khi chưa có tên người duyệt',
           'ref.4':
             'Người review đọc bản nháp rồi tự chạy <code>reviewproof post --approved-by &lt;name&gt;</code> trong terminal của mình. Lệnh này không chạy bên trong Claude Code, và hook của plugin chặn agent chạy nó. Comment đã đăng được đọc lại và so với bản nháp.',
+          'round.local':
+            'Chưa có pull request? <code>reviewproof start --local</code> review branch hiện tại so với base chỉ bằng git, không gọi host nào; sổ được giữ dưới <code>local/&lt;repo&gt;/&lt;branch&gt;</code>. <code>post</code> và <code>gate ci</code> cần pull request và sẽ báo như vậy.',
           'round.h2': 'Một vòng review',
           'round.sub':
             'Chạy trong checkout đang ở head của pull request. Agent (hoặc bạn) làm việc review; reviewproof giữ sổ.',
