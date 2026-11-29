@@ -109,6 +109,7 @@ export function parsePrRef(input: string): PrRef {
 }
 
 export function hostFor(r: PrRef): Host {
+  if (r.host === 'local') throw new Error(`local/${r.project}/${r.branch} is a local round: it has no pull request on a host`);
   return r.host === 'github' ? new GitHub() : new GitLab();
 }
 

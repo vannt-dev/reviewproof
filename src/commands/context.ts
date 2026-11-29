@@ -34,7 +34,8 @@ export function envFrom(deps: Deps): Env {
     home,
     now: deps.now ?? (() => new Date()),
     store: new LedgerStore(home),
-    host: (ref) => deps.host ?? hostFor(ref),
+    // A local round never reaches a host, not even an injected one.
+    host: (ref) => (ref.host === 'local' ? hostFor(ref) : (deps.host ?? hostFor(ref))),
   };
 }
 
@@ -66,7 +67,8 @@ export function str(a: Args, name: string): string | undefined {
   return typeof v === 'string' ? v : undefined;
 }
 
-export const prName = (ref: PrRef): string => `${ref.project}#${ref.number}`;
+export const prName = (ref: PrRef): string =>
+  ref.host === 'local' ? `local/${ref.project}/${ref.branch}` : `${ref.project}#${ref.number}`;
 export const count = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? '' : 's'}`;
 export const bullets = (lines: string[]): string => lines.map((l) => `  - ${l}`).join('\n');
 
@@ -120,6 +122,12 @@ export function openReview(env: Env): Review {
   const round = ledger?.rounds.at(-1);
   if (!ledger || !round) throw new Error(`no ledger for ${prName(active.ref)}: run reviewproof start <pr>`);
   return { checkout, ref: active.ref, ledger, round, config: loadConfig(checkout, env.home) };
+}
+
+/** For a command that needs the pull request on its host: a local round has none. */
+export function assertPr(r: Review, instead: string): Review {
+  if (r.ref.host === 'local') throw new Error(`${prName(r.ref)} is a local round with no pull request: ${instead}`);
+  return r;
 }
 
 /** For a command that changes the round: a posted round is closed. */

@@ -109,7 +109,7 @@ elsewhere, by default), so both forms are tried. A Codex subagent's reads carry 
 Run inside a checkout that is at the head of the pull request.
 
 ```sh
-reviewproof start o/r#12                  # round 1 (a URL or gitlab:g/r!7 also work)
+reviewproof start o/r#12                  # round 1 (a URL or gitlab:g/r!7 also work; --local: no PR)
 reviewproof diff                          # prints the round diff, counts the files read
 reviewproof gate run tests -- npm test    # no shell; the log is kept, a rerun is attempt 2
 reviewproof gate ci "CI result"           # or take a finished CI check of the head as the gate
@@ -193,6 +193,31 @@ reviewproof mark F1-1 verified
 reviewproof mark F1-2 reopened --at src/api/client.ts:91
 reviewproof mark F1-3 withdrawn --evidence "src/api/client.ts:40@3f9c2ab handles it"
 ```
+
+### Local rounds
+
+A branch with no pull request yet can be reviewed too:
+
+```sh
+reviewproof start --local                 # the current branch against its base
+reviewproof start --local --base develop  # or name the base (a branch, tag or commit)
+```
+
+A local round asks git alone: no network, no `gh`, no token. Its head is the branch's last commit
+and its diff starts at the merge-base with the base, so uncommitted changes are not part of it
+(`start --local` says so when there are some). Without `--base` the base is the one the ledger
+already holds for the branch, else `origin/HEAD`, else the first of `origin/main`,
+`origin/master`, `main`, `master` that exists; nothing is fetched, so the base is as fresh as the
+checkout. `diff`, `read`, `skip`, `gate run`, `gate skip`, `add`, `mark`, `status`, `verdict`,
+`draft` and `export --sarif` work as in any round. After new commits, `start --local` again
+begins the next round and carries the open findings.
+
+`post` and `gate ci` refuse a local round, as there is no pull request to post to or to read
+checks from, and `backtest` takes only a merged pull request. The ledger is kept under
+`local/<repository folder>/<branch>` (a linked worktree uses the folder of its main repository),
+apart from the ledger a pull request of the same branch gets later: findings do not move over.
+Two repositories whose folders have the same name share that key, so do not review the same
+branch name in both.
 
 Other commands: `read <file> [--lines a-b]` prints a changed file (or those lines) at the round
 head, numbered, and counts it read, `skip <file> --reason R`
@@ -321,7 +346,11 @@ the reviewed repository. Each verdict and each post makes one commit, and the li
   reads/round-<k>.jsonl          # one line per counted Read, shell read, diff or read
   drafts/round-<k>.md
   ledger.lock                    # held while a command changes this pull request; git-ignored
+local/<repository folder>/<branch>/     # a local round (start --local): the same files
 ```
+
+A branch's `/` makes a folder; any character other than letters, digits, `.`, `_` and `-` in a
+local round's folder names is percent-encoded (`a b` is `a%20b`).
 
 reviewproof never writes a token to disk. The values of `*_TOKEN` variables are replaced by `***` in
 gate logs and in the command line stored for each gate attempt (`ledger.json` and the SARIF

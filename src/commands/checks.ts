@@ -3,7 +3,7 @@ import { byName, ciResult, cleanCheck, findCheck, gateNameOf } from '../ci.ts';
 import { captureGate, notChecked, recordCi, recordGate } from '../gates.ts';
 import type { CiCheck } from '../hosts.ts';
 import type { GateAttempt } from '../types.ts';
-import { assertOpen, bullets, locked, openReview, saveChange, str, take, type Command } from './context.ts';
+import { assertOpen, assertPr, bullets, locked, openReview, saveChange, str, take, type Command } from './context.ts';
 import { reading } from './reading.ts';
 
 // The name becomes a log file name (logs/round-<n>/<name>-<attempt>.log), on every OS.
@@ -75,7 +75,7 @@ const gateCi: Command = {
     if (all) take(a);
     const wanted = all ? undefined : take(a, '<check>')[0];
     if (as !== undefined) gateName(as);
-    const seen = assertOpen(openReview(env));
+    const seen = assertOpen(assertPr(openReview(env), 'record this gate with gate run or gate skip'));
     const head = seen.round.head;
     const host = env.host(seen.ref);
     if (!host.checks) throw new Error('only GitHub checks are read: record this gate with gate run or gate skip');

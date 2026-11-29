@@ -97,15 +97,19 @@ export interface InlinePosted {
 }
 
 export interface PrRef {
-  host: 'github' | 'gitlab';
+  /** `local`: a branch of a checkout with no pull request; no forge is ever called for it. */
+  host: 'github' | 'gitlab' | 'local';
   hostname: string;
   project: string;
   number: number;
+  /** A local round's branch, which stands where a pull request's number does. */
+  branch?: string;
 }
 
 export interface Ledger {
   schemaVersion: 1;
-  pr: PrRef & { url: string; title: string };
+  /** `baseRef`: the base a local round was started against, as it was named; later rounds keep it. */
+  pr: PrRef & { url: string; title: string; baseRef?: string };
   rounds: Round[];
   findings: Finding[];
 }

@@ -33,10 +33,11 @@ function help(): string {
   return [
     'reviewproof: a review ledger per pull request that refuses unchecked review claims',
     '',
-    'Run inside the checkout of the pull request. Commands:',
+    'Run inside the checkout of the pull request (or of the branch, for start --local). Commands:',
     ...rows.map(([usage, about]) => `  ${usage.padEnd(width)}  ${about}`),
     '',
     'A <pr> is https://github.com/o/r/pull/12, o/r#12, a GitLab merge request URL or gitlab:g/r!7.',
+    'start --local reviews the current branch against its base with no pull request and no network.',
     'Ledgers live in REVIEWPROOF_HOME (default ~/.reviewproof), a git repository.',
   ].join('\n');
 }

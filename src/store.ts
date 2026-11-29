@@ -14,6 +14,13 @@ export function defaultHome(): string {
   return process.env.REVIEWPROOF_HOME || path.join(os.homedir(), '.reviewproof');
 }
 
+// A branch may hold characters a Windows folder cannot (< > | " ...), and no folder there ends in a
+// dot. Percent-encoded, with % itself, so that two branches never share a folder.
+function folderName(part: string): string {
+  const hex = (c: string): string => [...Buffer.from(c, 'utf8')].map((b) => `%${b.toString(16).toUpperCase().padStart(2, '0')}`).join('');
+  return part.replace(/[^A-Za-z0-9._-]/gu, hex).replace(/\.$/, '%2E');
+}
+
 export class LedgerStore {
   private readonly home: string;
 
@@ -24,6 +31,7 @@ export class LedgerStore {
   // The project may hold slashes (owner/repo, group/sub/repo): one folder per segment.
   // A port's colon is not allowed in a Windows folder name.
   dirFor(ref: PrRef): string {
+    if (ref.host === 'local') return path.join(this.home, 'local', ...[ref.project, ...(ref.branch ?? '').split('/')].map(folderName));
     return path.join(this.home, ref.hostname.replace(/:/g, '_'),...ref.project.split('/'), String(ref.number));
   }
 
