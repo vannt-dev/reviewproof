@@ -223,7 +223,8 @@ Other commands: `read <file> [--lines a-b]` prints a changed file (or those line
 head, numbered, and counts it read, `skip <file> --reason R`
 leaves a changed file out of coverage, `start --force` starts a round at an unchanged head,
 `start --full` diffs from the merge-base, `export --sarif [--out FILE]` writes the latest round as
-SARIF 2.1.0 (to FILE, or to stdout without `--out`) for code-scanning tools.
+SARIF 2.1.0 (to FILE, or to stdout without `--out`) for code-scanning tools,
+`reviewproof --version` (or `-v`) prints the version.
 
 `diff` prints at most 25000 characters per call. Files are printed in order while they fit, and
 only the printed ones count as read. Files that would fit in a later call are listed on stderr:

@@ -7,6 +7,7 @@ import { finish } from './commands/finish.ts';
 import { review } from './commands/review.ts';
 import { statusCommands } from './commands/status.ts';
 import { handleHook } from './hook.ts';
+import { toolVersion } from './version.ts';
 
 const hook: Command = {
   args: '',
@@ -39,6 +40,7 @@ function help(): string {
     'A <pr> is https://github.com/o/r/pull/12, o/r#12, a GitLab merge request URL or gitlab:g/r!7.',
     'start --local reviews the current branch against its base with no pull request and no network.',
     'Ledgers live in REVIEWPROOF_HOME (default ~/.reviewproof), a git repository.',
+    'reviewproof --version (or -v) prints the version.',
   ].join('\n');
 }
 
@@ -51,6 +53,11 @@ export async function run(argv: string[], deps: Deps = {}): Promise<number> {
   if (words.length === 0 || words.includes('--help') || words.includes('-h')) {
     console.log(help());
     return words.length === 0 ? 1 : 0;
+  }
+  // Only as the first word: later it belongs to a command.
+  if (words[0] === '--version' || words[0] === '-v') {
+    console.log(toolVersion());
+    return 0;
   }
   const pair = words.slice(0, 2).join(' ');
   const name = Object.hasOwn(COMMANDS, pair) ? pair : (words[0] as string);

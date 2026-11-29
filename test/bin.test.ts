@@ -28,6 +28,19 @@ test('the bin passes the exit code of run through', () => {
   assert.equal(cli(['frob']).status, 1);
 });
 
+test('--version and -v print the package version, only as the first word', () => {
+  const version = (JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'package.json'), 'utf8')) as { version: string }).version;
+  for (const flag of ['--version', '-v']) {
+    const r = cli([flag]);
+    assert.deepEqual([r.status, r.stdout], [0, `${version}
+`], flag);
+  }
+  // Elsewhere it is an option of the command, or part of a gate's own command line.
+  const later = cli(['status', '--version']);
+  assert.equal(later.status, 1);
+  assert.match(later.stderr, /Unknown option '--version'/);
+});
+
 test('hook: a post from the agent is denied on stdout; bad input exits 0 and prints nothing', () => {
   const post = { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: 'reviewproof post' } };
   const r = cli(['hook'], JSON.stringify(post));
