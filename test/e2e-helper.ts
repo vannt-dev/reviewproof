@@ -5,6 +5,7 @@ import { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { run } from '../src/cli.ts';
+import type { CommitStatus } from '../src/commit-status.ts';
 import type { CiCheck, Host, InlineComment, InlineRequest, ReviewHistory } from '../src/hosts.ts';
 import type { PrInfo } from '../src/rounds.ts';
 import type { InlinePosted, PrRef } from '../src/types.ts';
@@ -68,6 +69,13 @@ export class FakeHost implements Host {
   async checks(_ref: PrRef, sha: string): Promise<CiCheck[]> {
     this.checksAsked.push(sha);
     return this.ci;
+  }
+
+  // Commit statuses posted, in order, with the commit each went to.
+  readonly statuses: (CommitStatus & { sha: string })[] = [];
+
+  async setStatus(_ref: PrRef, sha: string, status: CommitStatus): Promise<void> {
+    this.statuses.push({ sha, ...status });
   }
 
   // The pull request's reviews and line comments, for backtest.

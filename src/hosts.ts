@@ -1,3 +1,4 @@
+import type { CommitStatus } from './commit-status.ts';
 import type { PrInfo } from './rounds.ts';
 import type { InlinePosted, PrRef } from './types.ts';
 import { GitHub } from './github.ts';
@@ -70,6 +71,8 @@ export interface Host {
   checks?(ref: PrRef, sha: string): Promise<CiCheck[]>;
   /** A pull request's reviews and line comments; absent on a host whose history is not read. */
   history?(ref: PrRef): Promise<ReviewHistory>;
+  /** Sets a commit status on a commit; absent on a host that is not written to this way. */
+  setStatus?(ref: PrRef, sha: string, status: CommitStatus): Promise<void>;
 }
 
 const FORMS = [

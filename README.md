@@ -213,6 +213,79 @@ deleted file's old content, and says so for a binary file.
 Gate names start with a letter or digit and then hold only letters, digits, `.`, `_` and `-` (for example `test-unit`, not
 `test:unit` or `../x`).
 
+### Commit status for branch protection
+
+`status --publish` sets a GitHub commit status named `reviewproof` on the pull request's head, so a
+branch protection rule can require the review. It asks GitHub for the head (on a `pull_request` run
+of Actions the checkout is a merge commit, which branch protection never looks at) and posts
+through `gh api` (`POST repos/{owner}/{repo}/statuses/{sha}`).
+
+| Ledger at the head                     | State     | Description                                   |
+| -------------------------------------- | --------- | --------------------------------------------- |
+| verdict `pass`                         | `success` | `approved: 12/12 files read`                  |
+| verdict `not-yet`                      | `failure` | `changes requested: 1 blocking, 3 major`      |
+| a round at the head, no verdict yet    | `pending` | `review in progress: round 2 has no verdict yet` |
+| a round of an older head, or no ledger | `pending` | `not reviewed yet: the review is of 1a2b3c4, the head is 5d6e7f8` |
+
+Only the latest round counts: after a push the old verdict does not carry over, so the new head
+waits for its review. The status links the posted note, else the pull request. Posting again
+replaces the earlier `reviewproof` status of that commit, and the command exits 0 whatever the
+state (the status itself is what blocks the merge).
+
+```sh
+reviewproof status --publish --dry-run    # prints the request and its JSON, posts nothing
+reviewproof status --publish              # in the checkout of the review
+reviewproof status --publish o/r#12       # any pull request whose ledger is in REVIEWPROOF_HOME
+```
+
+Like `post`, it refuses inside Claude Code (`CLAUDECODE=1`) unless `--dry-run`: a `success`
+status lets the pull request merge, so the person or CI publishes it, never the agent. It needs
+`gh` signed in with access to the repository (in Actions, `GH_TOKEN` and `statuses: write`).
+GitHub only; a local round has no pull request to set it on.
+
+In GitHub Actions, with the ledger home pushed to a private repository (see [Ledger](#ledger)),
+each push to the pull request gets `pending` until its review; run the job again after pushing
+the ledger home, or run `reviewproof status --publish` in your own terminal after the verdict:
+
+```yaml
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the review's commits, to count the files read
+      - uses: actions/checkout@v5
+        with:
+          repository: your-name/reviewproof-ledgers # your private ledger home
+          token: ${{ secrets.LEDGER_TOKEN }}
+          path: .reviewproof-home
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Publish the review as a commit status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWPROOF_HOME: ${{ github.workspace }}/.reviewproof-home
+          PR: ${{ github.event.pull_request.number || inputs.pr }}
+        run: npx -y reviewproof status --publish "$GITHUB_REPOSITORY#$PR"
+```
+
+Then add `reviewproof` to the required status checks of the branch. A pull request from a fork
+gets a read-only `GITHUB_TOKEN` on `pull_request`, so the job cannot post there; publish from your
+terminal instead.
+
 ### Local rounds
 
 A branch with no pull request yet can be reviewed too:
@@ -231,11 +304,11 @@ checkout. `diff`, `read`, `skip`, `gate run`, `gate skip`, `add`, `mark`, `statu
 `draft` and `export --sarif` work as in any round. After new commits, `start --local` again
 begins the next round and carries the open findings.
 
-`post` and `gate ci` refuse a local round, as there is no pull request to post to or to read
-checks from, and `backtest` takes only a merged pull request. The ledger is kept under
-`local/<repository folder>/<branch>` (a linked worktree uses the folder of its main repository),
-apart from the ledger a pull request of the same branch gets later: findings do not move over.
-Two repositories whose folders have the same name share that key, so do not review the same
+`post`, `gate ci` and `status --publish` refuse a local round, as there is no pull request to post
+to, to read checks from or to set a status on, and `backtest` takes only a merged pull request.
+The ledger is kept under `local/<repository folder>/<branch>` (a linked worktree uses the folder
+of its main repository), apart from the ledger a pull request of the same branch gets later:
+findings do not move over. Two repositories whose folders have the same name share that key, so do not review the same
 branch name in both.
 
 ### Findings file
@@ -389,7 +462,8 @@ before the gates and reads are done, measured read coverage, and the posted note
   PreToolUse guard stops this tool's `post` command only. It does not stop an agent that calls the
   GitHub or GitLab API itself (`gh api`, `curl`, ...).
 - One note per pull request, edited each round. Line comments only with `post --inline` and only on
-  lines the pull request adds. No approving or merging.
+  lines the pull request adds. No approving or merging; `status --publish` sets a commit status
+  that a branch protection rule may require.
 
 ## License
 

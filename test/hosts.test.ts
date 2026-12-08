@@ -132,6 +132,20 @@ test('GitHub comment removes the temp file when the runner throws', async () => 
   assert.equal(fs.existsSync(file), false);
 });
 
+test('GitHub setStatus posts the commit status of a sha', async () => {
+  let argv: string[] = [];
+  let content = '';
+  const host = new GitHub((a) => {
+    argv = a;
+    content = fs.readFileSync(a[a.indexOf('--input') + 1] ?? '', 'utf8');
+    return JSON.stringify({ id: 1, state: 'success' });
+  });
+  const payload = { state: 'success', context: 'reviewproof', description: 'approved: 2/2 files read', target_url: 'U' } as const;
+  await host.setStatus({ ...gh, hostname: 'ghe.corp.io' }, 'abc123', payload);
+  assert.deepEqual(argv.slice(0, 6), ['api', '--hostname', 'ghe.corp.io', '-X', 'POST', 'repos/o/r/statuses/abc123']);
+  assert.deepEqual(JSON.parse(content), payload);
+});
+
 const gl: PrRef = { host: 'gitlab', hostname: 'gitlab.example.com', project: 'g/sub/r', number: 7 };
 
 function fakeFetch(reply: unknown, status = 200) {
