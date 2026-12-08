@@ -1,15 +1,24 @@
+import { commitStatus } from '../commit-status.ts';
+import { loadConfig } from '../config.ts';
+import { parsePrRef } from '../hosts.ts';
 import { formatLocation } from '../location.ts';
 import { carried, currentStatus } from '../rounds.ts';
 import { verdictBlockers } from '../verdict.ts';
-import { bullets, count, coverageOf, evidenceOf, openReview, prName, take, type Command } from './context.ts';
+import {
+  assertPr, bullets, checkoutOf, count, coverageOf, evidenceOf, openReview, prName, take, type Args, type Command,
+  type Env, type Review,
+} from './context.ts';
 
 // The summary is not written yet; a neutral one leaves only the round's own blockers.
 const NEUTRAL_SUMMARY = 'status';
 
 const status: Command = {
-  args: '',
-  about: 'gates, coverage, open findings and what still blocks verdict pass',
+  args: '[--publish [<pr>] [--dry-run]]',
+  about: 'gates, coverage, open findings and what still blocks verdict pass; --publish: as a GitHub commit status',
+  options: { publish: { type: 'boolean' }, 'dry-run': { type: 'boolean' } },
   async run(env, a) {
+    if (a.values.publish === true) return publish(env, a);
+    if (a.values['dry-run'] === true) throw new Error('--dry-run goes with --publish');
     take(a);
     const r = openReview(env);
     const { ledger: l, round } = r;
@@ -39,6 +48,40 @@ const status: Command = {
     return 0;
   },
 };
+
+// The status goes on the pull request's head as the host has it: on a pull_request run of GitHub
+// Actions the checkout is a merge commit, which a branch protection rule never looks at.
+async function publish(env: Env, a: Args): Promise<number> {
+  const dry = a.values['dry-run'] === true;
+  // Claude Code sets CLAUDECODE=1 in the commands it runs: a success status lets the PR merge.
+  if (!dry && process.env.CLAUDECODE === '1') throw new Error('publish from your own terminal or from CI, not from the agent');
+  const [input] = a.positionals.length === 0 ? [] : take(a, '<pr>');
+  // Named, the ledger is read from REVIEWPROOF_HOME with no active review: a ledger home cloned in CI.
+  const active = input === undefined ? assertPr(openReview(env), 'there is no pull request to set a status on') : null;
+  const ref = active?.ref ?? parsePrRef(input ?? '');
+  const host = env.host(ref);
+  if (!host.setStatus) throw new Error('commit statuses are published on GitHub only');
+  const pr = await host.resolve(ref);
+  const ledger = active?.ledger ?? env.store.load(ref);
+  const s = commitStatus(ledger, pr.head, pr.url, () => {
+    const round = ledger?.rounds.at(-1);
+    if (!ledger || !round) throw new Error(`no ledger for ${prName(ref)}`);
+    const checkout = active?.checkout ?? checkoutOf(env.cwd);
+    const r: Review = active ?? { checkout, ref, ledger, round, config: loadConfig(checkout, env.home) };
+    const cov = coverageOf(env, r);
+    return { read: cov.read.length, total: cov.read.length + cov.partial.length + cov.unread.length };
+  });
+  const endpoint = `repos/${ref.project}/statuses/${pr.head}`;
+  if (dry) {
+    const on = ref.hostname === 'github.com' ? '' : ` (on ${ref.hostname})`;
+    console.log(`POST ${endpoint}${on}
+${JSON.stringify(s, null, 2)}`);
+    return 0;
+  }
+  await host.setStatus(ref, pr.head, s);
+  console.log(`published ${s.context} ${s.state} on ${pr.head.slice(0, 7)}: ${s.description}`);
+  return 0;
+}
 
 const list = (title: string, items: string[]): string[] => (items.length > 0 ? [`${title}:`, bullets(items)] : []);
 

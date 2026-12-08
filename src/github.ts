@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import type { CommitStatus } from './commit-status.ts';
 import type { CiCheck, Host, InlineRequest, ReviewHistory } from './hosts.ts';
 import type { PrInfo } from './rounds.ts';
 import { runCapture } from './spawn.ts';
@@ -93,6 +94,11 @@ export class GitHub implements Host {
       comments: req.comments.map((c) => ({ path: c.file, line: c.line, side: 'RIGHT', body: c.body })),
     }) as { id: number; html_url: string };
     posted(req.comments.map((c) => ({ finding: c.finding, id: String(j.id), url: j.html_url })));
+  }
+
+  // Posting again with the same context replaces the commit's earlier status of that name.
+  async setStatus(ref: PrRef, sha: string, status: CommitStatus): Promise<void> {
+    this.send(ref, 'POST', `repos/${ref.project}/statuses/${sha}`, status);
   }
 
   // A list of a commit, page by page until a page is not full.

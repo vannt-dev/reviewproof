@@ -39,7 +39,7 @@ export function envFrom(deps: Deps): Env {
   };
 }
 
-interface Args {
+export interface Args {
   positionals: string[];
   values: Record<string, unknown>;
   /** Everything after `--`, untouched (only commands with `tail` get it apart). */
