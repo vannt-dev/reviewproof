@@ -225,7 +225,8 @@ through `gh api` (`POST repos/{owner}/{repo}/statuses/{sha}`).
 | verdict `pass`                         | `success` | `approved: 12/12 files read`                  |
 | verdict `not-yet`                      | `failure` | `changes requested: 1 blocking, 3 major`      |
 | a round at the head, no verdict yet    | `pending` | `review in progress: round 2 has no verdict yet` |
-| a round of an older head, or no ledger | `pending` | `not reviewed yet: the review is of 1a2b3c4, the head is 5d6e7f8` |
+| a round of an older head               | `pending` | `not reviewed yet: the review is of 1a2b3c4, the head is 5d6e7f8` |
+| no ledger for the pull request         | `pending` | `not reviewed yet`                            |
 
 Only the latest round counts: after a push the old verdict does not carry over, so the new head
 waits for its review. The status links the posted note, else the pull request. Posting again
@@ -244,8 +245,10 @@ status lets the pull request merge, so the person or CI publishes it, never the 
 GitHub only; a local round has no pull request to set it on.
 
 In GitHub Actions, with the ledger home pushed to a private repository (see [Ledger](#ledger)),
-each push to the pull request gets `pending` until its review; run the job again after pushing
-the ledger home, or run `reviewproof status --publish` in your own terminal after the verdict:
+each push to the pull request gets `pending` until its review. After the verdict, push the ledger
+home and run the job again (or run `reviewproof status --publish` in your own terminal). Push the
+ledger home either way: a later run on the same head reads the cloned home, and without the verdict
+there it sets `pending` over your `success`:
 
 ```yaml
 on:
