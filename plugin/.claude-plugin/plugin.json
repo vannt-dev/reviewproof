@@ -1,6 +1,6 @@
 {
   "name": "reviewproof",
-  "description": "The review-round skill for reviewproof, the per-pull-request review ledger: sourced findings, evidence to withdraw, no verdict before gates and full reads, no post without a named person. Skill only: needs the reviewproof CLI, installed separately.",
+  "description": "The review-round skill for reviewproof, the per-pull-request review ledger: sourced findings, evidence to withdraw, no verdict before gates and full reads, no post without a named person. Skill only: needs the reviewproof CLI on the PATH.",
   "version": "0.11.0",
   "author": {
     "name": "vannt-dev"
