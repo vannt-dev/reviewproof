@@ -1,6 +1,6 @@
 {
   "lockVersion": 1,
-  "standard": "1.7.0",
+  "standard": "1.7.2",
   "entries": [
     {
       "id": "block:.gitignore#gitignore",
@@ -232,7 +232,7 @@
     {
       "id": "yaml:.github/workflows/ci.yml#[\"jobs\",\"result\"]",
       "module": "ci",
-      "hash": "29508b4d5641b8cbb884d737cccb5a20eaf502812eb9ec755f115c363bca68cd",
+      "hash": "8f3ab85a032a961e380c6e4b424bf2ec872127c9fb3b7f3f772343bc0a6a61f8",
       "target": {
         "kind": "yaml",
         "path": ".github/workflows/ci.yml",
@@ -281,7 +281,7 @@
     {
       "id": "yaml:.github/workflows/release.yml#[\"jobs\",\"publish\"]",
       "module": "publish",
-      "hash": "46aeb920eec64822c80e22d5f76f85f618d1ec0465cf85f1c5e520477b7753ae",
+      "hash": "c2ce0ff2a3e3ce8aead270132ee5714f42f484e4d425ca4563b6499d36daa7b6",
       "target": {
         "kind": "yaml",
         "path": ".github/workflows/release.yml",
