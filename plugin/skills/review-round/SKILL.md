@@ -20,7 +20,7 @@ read the message, fix what it names, and run the command again. Do not work arou
    author says the change is for.
 3. `reviewproof diff` prints the round diff and counts every changed file as read. For a very
    large diff name files: `reviewproof diff <file>...`. Reads with the Read tool count too when the
-   reviewproof hooks are installed (the plugin from this repository's marketplace), but only whole,
+   reviewproof hooks are present (the plugin from this repository's marketplace), but only whole,
    not cut short (a result marked `PARTIAL view` counts for nothing). Reading with
    `cat` or Grep does not count. `reviewproof read <file> [--lines a-b]` prints a file (or a part)
    at the round head and counts what it printed. A file you will not review: `reviewproof skip <file> --reason "..."`.
@@ -70,7 +70,7 @@ Do not sit idle while a gate runs. The ledger of a pull request is locked while 
 changes it, so reviewproof commands may run at the same time; none loses another's change.
 
 1. Right after `reviewproof start`, start every gate as its own background command
-   (`reviewproof gate run lint -- npm run lint`, `reviewproof gate run tests -- npm test`, ...)
+   (`reviewproof gate run lint -- <lint command>`, `reviewproof gate run tests -- <test command>`, ...)
    and do not wait for them.
 2. While they run: read the PR description and linked issue, then `reviewproof diff` and review.
 3. A large diff (more than ~800 changed lines or ~15 files): split the changed files into groups

@@ -44,5 +44,28 @@ test('plugin/ holds only file types the directory accepts, and no download-and-r
 });
 
 test('the skill says the Read tool counts only with the full plugin', () => {
-  assert.match(read('skills', 'review-round', 'SKILL.md'), /Read tool count too when the\s+reviewproof hooks are installed/);
+  assert.match(read('skills', 'review-round', 'SKILL.md'), /Read tool count too when the\s+reviewproof hooks are present/);
+});
+
+// Since December 2026 the directory refuses a version whose text holds install steps, shell or
+// download commands, package manager names, $VARIABLES, settings or agent file names, hook names or
+// web addresses. Links may stay only in the manifest's link fields (homepage, repository, ...).
+test('plugin/ text holds nothing the directory policy refuses', () => {
+  const linkFields = new Set(['homepage', 'repository', 'url', 'documentationUrl', 'supportUrl']);
+  const refused = /\binstall|\b(npm|npx|pnpm|yarn|brew|pip|winget|choco|scoop|curl|wget)\b|https?:\/\/|www\.|\b[\w-]+\.(com|dev|io|org|ai|net|app)\b|\S+@\S+\.\w+|\$\{|\$[A-Z_]{2,}|\.mcp\.json|settings(\.local)?\.json|CLAUDE\.md|AGENTS\.md|\b(SessionStart|PreToolUse|PostToolUse|UserPromptSubmit)\b|--allowedTools|&#\d+;/i;
+  const strip = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(strip);
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(value).filter(([key]) => !linkFields.has(key)).map(([key, v]) => [key, strip(v)]));
+    }
+    return value;
+  };
+  for (const file of files(path.join(root, 'plugin'))) {
+    const ext = path.extname(file).toLowerCase();
+    if (!['.md', '.txt', '.json', '.yaml', '.yml'].includes(ext)) continue;
+    const raw = fs.readFileSync(file, 'utf8');
+    const text = ext === '.json' ? JSON.stringify(strip(JSON.parse(raw))) : raw;
+    const hit = text.match(refused);
+    assert.equal(hit, null, `${path.relative(root, file)}: "${hit?.[0]}"`);
+  }
 });
