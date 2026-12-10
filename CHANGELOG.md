@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/vannt-dev/reviewproof/compare/v0.10.0...v0.11.0) (2026-12-08)
+
+
+### Features
+
+* publish the verdict as a GitHub commit status (status --publish) ([#45](https://github.com/vannt-dev/reviewproof/issues/45)) ([3c07ccf](https://github.com/vannt-dev/reviewproof/commit/3c07ccf51e9bd02a3b841b8e5bc4f3874bccc4d3))
+
 ## [0.10.0](https://github.com/vannt-dev/reviewproof/compare/v0.9.0...v0.10.0) (2026-11-29)
 
 
