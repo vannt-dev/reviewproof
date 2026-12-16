@@ -50,10 +50,10 @@ export function parseDiff(text: string): ChangedFile[] {
   return files;
 }
 
-/** The round's diff as git prints it: no context lines, renames found, the user's diff drivers off. */
-export function diffText(repo: string, from: string, to: string): string {
+/** The round's diff as git prints it (no context lines, renames found, the user's diff drivers off). */
+export function diffText(repo: string, from: string, to: string, extra: string[] = []): string {
   // quotepath=false keeps non-ASCII names readable; the --no-* flags ignore the user's diff drivers.
-  const args = ['-c', 'core.quotepath=false', 'diff', '--unified=0', '-M', '--no-color'];
+  const args = ['-c', 'core.quotepath=false', 'diff', '--unified=0', '-M', '--no-color', ...extra];
   args.push('--no-ext-diff', '--no-textconv', from, to);
   return execFileSync('git', args, {
     cwd: repo,

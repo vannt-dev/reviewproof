@@ -12,62 +12,58 @@ export interface Outside {
   comment: string[];
 }
 
-/** The hunks of each file of a diff, in the order of its `diff --git` headers. */
-export function parseHunks(text: string): Hunk[][] {
-  const files: Hunk[][] = [];
-  let cur: Hunk[] | null = null;
+/** Each file of a diff, in the order of its `diff --git` headers: its hunks, and a mode change. */
+export function parseHunks(text: string): { hunks: Hunk[]; mode: boolean }[] {
+  const files: { hunks: Hunk[]; mode: boolean }[] = [];
+  let cur: { hunks: Hunk[]; mode: boolean } | null = null;
   let hunk: Hunk | null = null;
   for (const line of text.split('\n')) {
     if (line.startsWith('diff --git ')) {
-      cur = [];
+      cur = { hunks: [], mode: false };
       files.push(cur);
       hunk = null;
     } else if (!cur) {
       continue;
     } else if (line.startsWith('@@')) {
       hunk = { removed: [], added: [] };
-      cur.push(hunk);
+      cur.hunks.push(hunk);
     } else if (!hunk) {
       // The header: `--- a/x` and `+++ b/x` are not changed lines.
-      continue;
+      if (line.startsWith('old mode ')) cur.mode = true;
     } else if (line.startsWith('+')) hunk.added.push(line.slice(1));
     else if (line.startsWith('-')) hunk.removed.push(line.slice(1));
   }
   return files;
 }
 
-/** How a language writes comments: line prefixes, block delimiters, and ` * ` doc lines. */
+/** How a language writes comments: line prefixes and block delimiters. */
 export interface CommentKinds {
   line: string[];
   block: [string, string][];
-  star: boolean;
 }
 
-const C: CommentKinds = { line: ['//'], block: [['/*', '*/']], star: true };
-const CSS: CommentKinds = { line: [], block: [['/*', '*/']], star: false };
-const SCSS: CommentKinds = { line: ['//'], block: [['/*', '*/']], star: false };
-const HASH: CommentKinds = { line: ['#'], block: [], star: false };
-const SQL: CommentKinds = { line: ['--'], block: [['/*', '*/']], star: false };
-const DASH: CommentKinds = { line: ['--'], block: [], star: false };
-const TAG: CommentKinds = { line: [], block: [['<!--', '-->']], star: false };
+const C: CommentKinds = { line: ['//'], block: [['/*', '*/']] };
+const CSS: CommentKinds = { line: [], block: [['/*', '*/']] };
+const HASH: CommentKinds = { line: ['#'], block: [] };
+const SQL: CommentKinds = { line: ['--'], block: [['/*', '*/']] };
+const TAG: CommentKinds = { line: [], block: [['<!--', '-->']] };
 
 // Kept small on purpose: a file type missing here is never comment-only, which is the safe side.
 const BY_EXT: Record<string, CommentKinds> = {
   ...Object.fromEntries(
-    'ts tsx mts cts js jsx mjs cjs java kt kts go rs c h cc cpp hpp cs swift dart scala'.split(' ').map((e) => [e, C]),
+    'ts tsx mts cts js jsx mjs cjs java kt kts go rs c h cc cpp hpp cs swift dart scala scss less'
+      .split(' ')
+      .map((e) => [e, C]),
   ),
   css: CSS,
-  scss: SCSS,
-  less: SCSS,
   ...Object.fromEntries('py pyi sh bash zsh rb yml yaml toml mk dockerfile'.split(' ').map((e) => [e, HASH])),
   sql: SQL,
-  lua: DASH,
-  hs: DASH,
   ...Object.fromEntries('html htm xml svg vue md markdown'.split(' ').map((e) => [e, TAG])),
 };
 const BY_NAME: Record<string, CommentKinds> = { Makefile: HASH, GNUmakefile: HASH, Dockerfile: HASH };
 
-// Leading whitespace is meaning in these: only trailing whitespace and line endings are format.
+// Leading whitespace is meaning in these: only trailing whitespace, line endings and blank lines
+// are set aside.
 const STRICT_EXT = new Set('py pyi yml yaml md markdown mk sass pug haml coffee'.split(' '));
 const STRICT_NAME = new Set(['Makefile', 'GNUmakefile']);
 
@@ -82,11 +78,11 @@ export function commentKinds(file: string): CommentKinds | null {
   return BY_NAME[base(file)] ?? BY_EXT[ext(file)] ?? null;
 }
 
-const strict = (file: string): boolean => STRICT_NAME.has(base(file)) || STRICT_EXT.has(ext(file));
+export const indentMatters = (file: string): boolean => STRICT_NAME.has(base(file)) || STRICT_EXT.has(ext(file));
 
 // Comments that a tool reads (linters, type checkers, build tags, shebangs, encodings) are code.
 const DIRECTIVE =
-  /^(eslint|@ts-|prettier-ignore|istanbul |c8 |biome-ignore|noqa|type:|pylint:|mypy:|pyright:|fmt:|go:|\+build|nolint|-\*-|syntax=|escape=|\/\s*<(reference|amd))/;
+  /^(eslint|@ts-|prettier-ignore|istanbul |c8 |biome-ignore|noqa|nolint|type:|pylint:|mypy:|pyright:|pragma|fmt:|go:|\+build|ignore:|ignore_for_file:|frozen_string_literal|-\*-|syntax=|escape=|\/\s*<(reference|amd))/i;
 
 function directive(prefix: string, rest: string): boolean {
   if (prefix === '#' && rest.startsWith('!')) return true;
@@ -105,6 +101,7 @@ function sideKinds(kinds: CommentKinds | null, lines: string[]): Kind[] | null {
   for (const raw of lines) {
     const t = raw.trim();
     if (close !== null) {
+      // Inside a block opened earlier on this side: comment up to the closer.
       const at = t.indexOf(close);
       const rest = at < 0 ? '' : t.slice(at + close.length).trim();
       if (at >= 0) close = null;
@@ -136,27 +133,22 @@ function sideKinds(kinds: CommentKinds | null, lines: string[]): Kind[] | null {
     }
     // A closer here ends a comment that began before the hunk: the lines after it turn into code.
     if (kinds.block.some(([, end]) => t.includes(end))) return null;
-    // ` * text` inside a doc comment; `* 2;` ending a statement is code.
-    if (kinds.star && /^\*(\s|$)/.test(t) && !t.endsWith(';')) {
-      out.push(directive('*', t.slice(1)) ? 'code' : 'comment');
-      continue;
-    }
+    // A ` * text` line is not read as a comment unless its `/*` is on this side too: alone it
+    // may as well be an operator line (`* rate`) of a wrapped expression.
     out.push('code');
   }
   return close === null ? out : null;
 }
 
 /**
- * format: every hunk removes and adds the same lines once whitespace is set aside (in
- * indentation-sensitive files only trailing whitespace and line endings); comment: the code lines
- * match that way and only comment lines differ; code: anything else.
+ * The hunks of a whitespace-insensitive diff of one file. format: no hunk changes anything once
+ * whitespace is set aside (in indentation-sensitive files only trailing whitespace and line
+ * endings); comment: the code lines match that way and only comment lines differ; code: the rest.
  */
 export function classify(file: string, hunks: Hunk[]): 'format' | 'comment' | 'code' {
-  const keepIndent = strict(file);
-  // Spaces between two word characters stay (`return x` is not `returnx`); the rest go.
-  const norm = (l: string): string =>
-    keepIndent ? l.trimEnd() : l.trim().replace(/\s+/g, ' ').replace(/ (?=\W)|(?<=\W) /g, '');
-  const seq = (lines: string[]): string[] => lines.map(norm).filter((l) => keepIndent || l !== '');
+  const keepIndent = indentMatters(file);
+  const norm = (l: string): string => (keepIndent ? l.trimEnd() : l.replace(/\s+/g, ''));
+  const seq = (lines: string[]): string[] => lines.map(norm).filter((l) => l.trim() !== '');
   const same = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
   const kinds = commentKinds(file);
   let comments = false;
@@ -172,19 +164,35 @@ export function classify(file: string, hunks: Hunk[]): 'format' | 'comment' | 'c
   return comments ? 'comment' : 'format';
 }
 
+// What git sets aside: all whitespace, or (where indentation matters) only the line ends.
+const LOOSE = ['-w', '--ignore-blank-lines'];
+const LOOSE_EOL = ['--ignore-space-at-eol', '--ignore-cr-at-eol', '--ignore-blank-lines'];
+
+function hunksByFile(repo: string, from: string, to: string, extra: string[]): Map<string, Hunk[]> {
+  const text = diffText(repo, from, to, extra);
+  const hunks = parseHunks(text);
+  // git leaves a file out of this diff when nothing but whitespace changed: no entry, no hunks.
+  return new Map(parseDiff(text).map((f, i) => [f.file, hunks[i]?.hunks ?? []]));
+}
+
 /**
  * The round's changed files that touch no code. New, deleted and renamed files are changes of their
- * own and are never listed; nor are binary files, mode-only changes or the files in `leaveOut`.
+ * own and are never listed; nor are binary files, mode changes or the files in `leaveOut`.
  */
 export function outsideCode(repo: string, from: string, to: string, leaveOut: Set<string>): Outside {
   const text = diffText(repo, from, to);
-  const hunks = parseHunks(text);
+  const plain = parseHunks(text);
+  const candidates = parseDiff(text)
+    .filter((f, i) => f.status === 'M' && !f.binary && !plain[i]?.mode && (plain[i]?.hunks.length ?? 0) > 0)
+    .map((f) => f.file)
+    .filter((f) => !leaveOut.has(f));
   const out: Outside = { format: [], comment: [] };
-  parseDiff(text).forEach((f, i) => {
-    const h = hunks[i] ?? [];
-    if (f.status !== 'M' || f.binary || h.length === 0 || leaveOut.has(f.file)) return;
-    const c = classify(f.file, h);
-    if (c !== 'code') out[c].push(f.file);
-  });
+  if (candidates.length === 0) return out;
+  const loose = hunksByFile(repo, from, to, LOOSE);
+  const eol = candidates.some(indentMatters) ? hunksByFile(repo, from, to, LOOSE_EOL) : loose;
+  for (const file of candidates) {
+    const c = classify(file, (indentMatters(file) ? eol : loose).get(file) ?? []);
+    if (c !== 'code') out[c].push(file);
+  }
   return out;
 }

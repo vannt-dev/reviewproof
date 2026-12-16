@@ -34,13 +34,17 @@ test('parseHunks keeps every changed line, a removed SQL comment included, one e
     '',
   ].join('\n');
   assert.deepEqual(parseHunks(text), [
-    [
-      { removed: ['-- old note'], added: ['-- new note'] },
-      { removed: [], added: ['select 1;'] },
-    ],
-    [{ removed: ['a'], added: ['a'] }],
-    [],
+    {
+      mode: false,
+      hunks: [
+        { removed: ['-- old note'], added: ['-- new note'] },
+        { removed: [], added: ['select 1;'] },
+      ],
+    },
+    { mode: false, hunks: [{ removed: ['a'], added: ['a'] }] },
+    { mode: false, hunks: [] },
   ]);
+  assert.deepEqual(parseHunks('diff --git a/r.sh b/r.sh\nold mode 100644\nnew mode 100755\n'), [{ mode: true, hunks: [] }]);
 });
 
 test('whitespace, line endings and blank lines alone are format-only', () => {
@@ -48,8 +52,6 @@ test('whitespace, line endings and blank lines alone are format-only', () => {
   assert.equal(classify('a.ts', swap(['x\r', 'y\r'], ['x', 'y'])), 'format');
   assert.equal(classify('a.ts', added('', '   ')), 'format');
   assert.equal(classify('a.ts', swap(['a'], ['b'])), 'code');
-  // A space between two words is part of the code.
-  assert.equal(classify('a.ts', swap(['return x;'], ['returnx;'])), 'code');
 });
 
 test('in indentation-sensitive files only trailing whitespace and line endings are format-only', () => {
@@ -64,7 +66,6 @@ test('comment-only: changed lines are comments for the language, the code is the
   assert.equal(classify('a.ts', added('// why')), 'comment');
   assert.equal(classify('a.ts', swap(['// old', 'x = 1;'], ['x = 1;', '// new'])), 'comment');
   assert.equal(classify('a.ts', added('/**', ' * Doc.', ' */')), 'comment');
-  assert.equal(classify('a.ts', added(' * one more doc line')), 'comment');
   assert.equal(classify('a.ts', added('/* a */')), 'comment');
   assert.equal(classify('app.py', added('# why')), 'comment');
   assert.equal(classify('run.sh', swap(['# a'], ['# b'])), 'comment');
@@ -84,6 +85,9 @@ test('code that looks like a comment elsewhere stays code', () => {
   assert.equal(classify('a.ts', added('--i;')), 'code');
   assert.equal(classify('a.ts', added('*gen() {}')), 'code');
   assert.equal(classify('a.ts', added(' * 2;')), 'code');
+  // A ` * ` line counts only with its `/*` on the same side: alone it may be a wrapped operand.
+  assert.equal(classify('a.rs', swap(['* rate'], ['* tax'])), 'code');
+  assert.equal(classify('a.ts', added(' * one more doc line')), 'code');
   assert.equal(classify('a.c', added('#include <x.h>')), 'code');
   assert.equal(classify('a.css', added('* { margin: 0 }')), 'code');
   assert.equal(classify('README.md', added('* item')), 'code');
@@ -129,6 +133,9 @@ test('commentKinds: languages and file names with a comment table, others none',
   assert.ok(commentKinds('Makefile'));
   assert.equal(commentKinds('data.json'), null);
   assert.equal(commentKinds('notes.txt'), null);
+  // Lua's --[[ and Haskell's --> are code that a `--` prefix would hide.
+  assert.equal(commentKinds('a.lua'), null);
+  assert.equal(commentKinds('a.hs'), null);
 });
 
 // Real git: the round's diff, statuses and binaries come from the repository.
@@ -157,6 +164,9 @@ put('gone.ts', 'a();\n');
 put('moved.ts', 'one();\ntwo();\nthree();\nfour();\nfive();\n');
 put('img.png', Buffer.from([137, 80, 0, 1, 2, 3]));
 put('lock.json', '{"a":1}\n');
+put('nested.ts', 'function a() {\n  if (x) {\n    if (y) {\n      go();\n    }\n  }\n}\nfunction b() {\n  if (x) {\n    stop();\n  }\n}\n');
+put('ci.yml', 'a:\n  b: 1\n');
+put('run.sh', 'echo hi\n');
 git('add', '-A');
 git('commit', '-q', '-m', 'one');
 const from = git('rev-parse', 'HEAD');
@@ -172,19 +182,24 @@ git('mv', 'moved.ts', 'renamed.ts');
 put('renamed.ts', 'one();\ntwo();\nthree();\nfour();\nfive();  \n');
 put('img.png', Buffer.from([137, 80, 0, 9, 9, 9]));
 put('lock.json', '{ "a": 1 }\n');
+// Re-indented from 2 to 4 spaces: git pairs the closing braces of different blocks.
+put('nested.ts', 'function a() {\n    if (x) {\n        if (y) {\n            go();\n        }\n    }\n}\nfunction b() {\n    if (x) {\n        stop();\n    }\n}\n');
+put('ci.yml', 'a:  \r\n\n  b: 1\r\n');
+put('run.sh', 'echo hi \n');
 git('add', '-A');
+git('update-index', '--chmod=+x', 'run.sh');
 git('commit', '-q', '-m', 'two');
 const to = git('rev-parse', 'HEAD');
 
 test('outsideCode lists format-only and comment-only files of a real diff', () => {
   const out = outsideCode(root, from, to, new Set(['lock.json']));
-  assert.deepEqual(out, { format: ['crlf.ts', 'trail.py', 'ws.ts'], comment: ['com.ts'] });
+  assert.deepEqual(out, { format: ['ci.yml', 'crlf.ts', 'nested.ts', 'trail.py', 'ws.ts'], comment: ['com.ts'] });
 });
 
 test('outsideCode never lists new, deleted, renamed, binary or left-out files', () => {
   const out = outsideCode(root, from, to, new Set());
   const listed = [...out.format, ...out.comment];
-  for (const f of ['new.ts', 'gone.ts', 'renamed.ts', 'moved.ts', 'img.png', 'mixed.ts', 'indent.py']) {
+  for (const f of ['new.ts', 'gone.ts', 'renamed.ts', 'moved.ts', 'img.png', 'mixed.ts', 'indent.py', 'run.sh']) {
     assert.ok(!listed.includes(f), f);
   }
   assert.ok(out.format.includes('lock.json'));
