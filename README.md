@@ -134,6 +134,34 @@ not at the round's head 5d6e7f8: run it again`). Attempts are only added, never 
 shows each gate's last result, the commit it ran at and the attempts that failed before it
 (`- test: pass at 5d6e7f8, 2 attempts (attempt 1 failed)`).
 
+### Changes outside the code
+
+When some changed files touch no code, the draft ends with a short "Changes outside the code"
+section (grouped the same way) and `status` prints a line such as
+`outside the code: 2 whitespace-only files, 1 comment-only file`. A reader can go through those
+files faster. It is for information only: they still count for coverage and still have to be read
+before `verdict pass`. The check is mechanical (reviewproof calls no model) and reads a
+whitespace-insensitive git diff of the round (`git diff -w --ignore-blank-lines`):
+
+- whitespace only: nothing is left of the file's change once spacing, indentation, line endings
+  (CRLF and LF) and blank lines are set aside. In files where leading whitespace is meaning
+  (Python, YAML, Markdown, Makefiles, Sass, Pug, Haml, CoffeeScript) only trailing whitespace,
+  line endings and blank lines are set aside, so a re-indent there is a code change.
+- comments only: the code lines of each hunk match that way and the lines that differ are
+  comments of the file's language: `//` and `/* */` in C-like languages (JS, TS, Java, Kotlin,
+  Go, Rust, C, C++, C#, Swift, Dart, Scala, SCSS, Less), `/* */` in CSS, `#` in Python, shell,
+  Ruby, YAML, TOML, Makefiles and Dockerfiles, `--` and `/* */` in SQL, and `<!-- -->` in HTML,
+  XML, SVG, Vue and Markdown. Any other file type is never comment-only.
+
+It stays on the safe side: commenting code out, a comment followed by code on the same line, a
+`/*` or `*/` without its partner in the same hunk, a ` * ` line whose `/*` is not in the hunk, and
+the common comments that a tool reads (`eslint-…`, `@ts-…`, `/// <reference>`, `//go:build`,
+`# type:`, `# noqa`, `# pragma`, a shebang, an encoding line) are code. New, deleted, renamed and
+binary files are never listed, nor are mode changes and skipped files. The check reads lines, not
+syntax: a `//` or `#` line inside a multi-line string, a heredoc or a YAML block scalar is read as
+a comment. "Whitespace only" means what it says, not "no change in behaviour": a string whose
+spacing changed is listed.
+
 ### CI checks as gates
 
 `gate ci <check>` records a check of the pull request instead of running a command here (GitHub

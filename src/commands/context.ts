@@ -8,6 +8,7 @@ import { changedFiles } from '../diff.ts';
 import { evidenceState, type EvidenceState } from '../evidence.ts';
 import { hostFor, type Host } from '../hosts.ts';
 import { allReads } from '../reads.ts';
+import { outsideCode, type Outside } from '../scope.ts';
 import { defaultHome, LedgerStore } from '../store.ts';
 import type { Ledger, PrRef, Round } from '../types.ts';
 
@@ -169,4 +170,9 @@ export function evidenceOf(r: Review): EvidenceState | null {
 export function coverageOf(env: Env, r: Review): Coverage {
   const changed = changedFiles(r.checkout, r.round.from, r.round.head);
   return coverage(changed, allReads(env.store, r.ref, r.round), r.round.skips, r.config.skip);
+}
+
+// Informational only: the files stay in coverage. Skipped files are already left out of the note.
+export function outsideOf(r: Review, cov: Coverage): Outside {
+  return outsideCode(r.checkout, r.round.from, r.round.head, new Set(cov.skipped.map((s) => s.file)));
 }

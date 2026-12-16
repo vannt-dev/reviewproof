@@ -5,7 +5,8 @@ import { formatLocation } from '../location.ts';
 import { carried, currentStatus } from '../rounds.ts';
 import { verdictBlockers } from '../verdict.ts';
 import {
-  assertPr, bullets, checkoutOf, count, coverageOf, evidenceOf, openReview, prName, take, type Args, type Command,
+  assertPr, bullets, checkoutOf, count, coverageOf, evidenceOf, openReview, outsideOf, prName, take, type Args,
+  type Command,
   type Env, type Review,
 } from './context.ts';
 
@@ -31,10 +32,15 @@ const status: Command = {
     const total = cov.read.length + cov.partial.length + cov.unread.length;
     const open = l.findings.filter((f) => ['open', 'reopened'].includes(currentStatus(f)));
     const blockers = verdictBlockers(l, cov, r.config, 'pass', NEUTRAL_SUMMARY, evidenceOf(r));
+    const outside = outsideOf(r, cov);
+    const touched = outside.format.length + outside.comment.length > 0;
     const out = [
       `${prName(r.ref)} round ${round.n}: head ${round.head}, diff from ${round.from}`,
       `gates: ${gates.join(', ') || 'none'}`,
       `coverage: read ${cov.read.length} of ${count(total, 'changed file')}`,
+      ...(touched
+        ? [`outside the code: ${count(outside.format.length, 'whitespace-only file')}, ${count(outside.comment.length, 'comment-only file')}`]
+        : []),
       ...list('unread', cov.unread),
       ...list('partly read', cov.partial),
       ...list('skipped', cov.skipped.map((s) => `${s.file} (${s.reason})`)),

@@ -2,6 +2,7 @@ import type { Coverage } from './coverage.ts';
 import { evidenceLines, type EvidenceState } from './evidence.ts';
 import { offHead } from './gates.ts';
 import { currentStatus } from './rounds.ts';
+import type { Outside } from './scope.ts';
 import type { Finding, GateAttempt, Ledger, Location, Round } from './types.ts';
 
 // A pipe or line break inside a cell would split the table row.
@@ -49,6 +50,8 @@ function details(findings: Finding[]): string[] {
   ];
 }
 
+const SHOWN = 3;
+
 // The note names a skipped file only while that stays short: files a config glob left out are
 // counted under the glob, files skipped for one reason under that reason (a few names, then a count).
 function skippedText(skipped: Coverage['skipped']): string {
@@ -59,7 +62,6 @@ function skippedText(skipped: Coverage['skipped']): string {
     g.files.push(s.file);
     groups.set(key, g);
   }
-  const SHOWN = 3;
   return [...groups.values()]
     .map((g) => {
       if (g.files.length === 1) return `${g.files[0]} (${g.reason})`;
@@ -71,7 +73,33 @@ function skippedText(skipped: Coverage['skipped']): string {
     .join(', ');
 }
 
-export function renderDraft(l: Ledger, cov: Coverage, evidence: EvidenceState | null = null): string {
+// A few names, then a count, as the skipped files are shown.
+function someFiles(files: string[]): string {
+  if (files.length === 1) return files[0] as string;
+  const more = files.length > SHOWN ? ` and ${files.length - SHOWN} more` : '';
+  return `${files.length} files: ${files.slice(0, SHOWN).join(', ')}${more}`;
+}
+
+// For information: a reader may go through these faster. They still count for coverage and the verdict.
+function outsideLines(o: Outside | null): string[] {
+  if (!o || o.format.length + o.comment.length === 0) return [];
+  return [
+    '### Changes outside the code',
+    '',
+    'Found by a mechanical check of the round diff, for information only: these files still count for coverage and the verdict.',
+    '',
+    ...(o.format.length > 0 ? [`- whitespace only: ${someFiles(o.format)}`] : []),
+    ...(o.comment.length > 0 ? [`- comments only: ${someFiles(o.comment)}`] : []),
+    '',
+  ];
+}
+
+export function renderDraft(
+  l: Ledger,
+  cov: Coverage,
+  evidence: EvidenceState | null = null,
+  outside: Outside | null = null,
+): string {
   const round = l.rounds[l.rounds.length - 1];
   if (!round) throw new Error('ledger has no round yet; start one first');
   const v = round.verdict;
@@ -108,5 +136,6 @@ export function renderDraft(l: Ledger, cov: Coverage, evidence: EvidenceState | 
     '',
     `read ${cov.read.length} of ${total} changed files (opened with Read or reviewproof diff)${skipped ? `; skipped: ${skipped}` : ''}`,
     '',
+    ...outsideLines(outside),
   ].join('\n');
 }

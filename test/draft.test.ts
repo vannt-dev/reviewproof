@@ -93,3 +93,18 @@ test('skipped files are grouped: by the config pattern that matched, or by the r
   );
   assert.doesNotMatch(out, /shot-2\.png/);
 });
+
+test('files changed outside the code get their own section, grouped; none, no section', () => {
+  const outside = { format: ['a.ts', 'b.ts', 'c.ts', 'd.ts'], comment: ['e.ts'] };
+  const out = renderDraft(ready(), cov, null, outside);
+  assert.ok(
+    out.endsWith(
+      '### Changes outside the code\n\nFound by a mechanical check of the round diff, for information only:'
+        + ' these files still count for coverage and the verdict.\n\n'
+        + '- whitespace only: 4 files: a.ts, b.ts, c.ts and 1 more\n- comments only: e.ts\n',
+    ),
+    out,
+  );
+  assert.equal(renderDraft(ready(), cov, null, { format: [], comment: [] }), renderDraft(ready(), cov));
+  assert.doesNotMatch(renderDraft(ready(), cov), /outside the code/);
+});
