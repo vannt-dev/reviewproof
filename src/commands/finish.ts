@@ -7,7 +7,7 @@ import { inlinePlan, type InlinePlan } from '../inline.ts';
 import type { InlinePosted, Round } from '../types.ts';
 import { verdictBlockers } from '../verdict.ts';
 import {
-  assertOpen, assertPr, bullets, coverageOf, evidenceOf, locked, mergeBase, openReview, prName, str, take,
+  assertOpen, assertPr, bullets, coverageOf, evidenceOf, locked, mergeBase, openReview, outsideOf, prName, str, take,
   type Command, type Env, type Review,
 } from './context.ts';
 import { localHead } from './local.ts';
@@ -62,7 +62,8 @@ const draft: Command = {
   async run(env, a) {
     take(a);
     return locked(env, openReview(env), (r) => {
-      const md = renderDraft(assertOpen(r).ledger, coverageOf(env, r), evidenceOf(r));
+      const cov = coverageOf(env, r);
+      const md = renderDraft(assertOpen(r).ledger, cov, evidenceOf(r), outsideOf(r, cov));
       const file = env.store.writeDraft(r.ref, r.round.n, md);
       r.round.draftAt = env.now().toISOString();
       env.store.save(r.ledger);
@@ -108,7 +109,7 @@ const post: Command = {
     const cov = coverageOf(env, r);
     const evidence = evidenceOf(r);
     // A draft edited by hand would post claims the ledger does not hold.
-    if (!sameNote(renderDraft(r.ledger, cov, evidence), body)) throw new Error('the draft file differs from the ledger: run reviewproof draft');
+    if (!sameNote(renderDraft(r.ledger, cov, evidence, outsideOf(r, cov)), body)) throw new Error('the draft file differs from the ledger: run reviewproof draft');
     // The note states this verdict, so it must still hold for the ledger as it is now.
     const blockers = verdictBlockers(r.ledger, cov, r.config, v.value, v.summary, evidence);
     if (blockers.length > 0) {
