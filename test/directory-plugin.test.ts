@@ -52,7 +52,7 @@ test('the skill says the Read tool counts only with the full plugin', () => {
 // web addresses. Links may stay only in the manifest's link fields (homepage, repository, ...).
 test('plugin/ text holds nothing the directory policy refuses', () => {
   const linkFields = new Set(['homepage', 'repository', 'url', 'documentationUrl', 'supportUrl']);
-  const refused = /\binstall|\b(npm|npx|pnpm|yarn|brew|pip|winget|choco|scoop|curl|wget)\b|https?:\/\/|www\.|\b[\w-]+\.(com|dev|io|org|ai|net|app)\b|\S+@\S+\.\w+|\$\{|\$[A-Z_]{2,}|\.mcp\.json|settings(\.local)?\.json|CLAUDE\.md|AGENTS\.md|\b(SessionStart|PreToolUse|PostToolUse|UserPromptSubmit)\b|--allowedTools|&#\d+;|marketplace/i;
+  const refused = /\binstall|\b(npm|npx|pnpm|yarn|brew|pip|winget|choco|scoop|curl|wget)\b|https?:\/\/|www\.|\b[\w-]+\.(com|dev|io|org|ai|net|app)\b|\S+@\S+\.\w+|\$\{|\$[A-Z_]{2,}|\.mcp\.json|settings(\.local)?\.json|CLAUDE\.md|AGENTS\.md|\b(SessionStart|PreToolUse|PostToolUse|UserPromptSubmit)\b|--allowedTools|&#\d+;|\bmarketplace\b|\b(gh|glab) api\b|`cat`|\bworktree|\blane slot/i;
   const strip = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(strip);
     if (value && typeof value === 'object') {
