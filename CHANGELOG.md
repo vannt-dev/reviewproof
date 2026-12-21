@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.1](https://github.com/vannt-dev/reviewproof/compare/v0.11.0...v0.11.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **plugin:** drop other tools' names from the review-round skill ([#54](https://github.com/vannt-dev/reviewproof/issues/54)) ([e295ae9](https://github.com/vannt-dev/reviewproof/commit/e295ae9153ab434f7a9856b50ac8dca18f32e2f0))
+* **plugin:** drop the marketplace note from the review-round skill ([#51](https://github.com/vannt-dev/reviewproof/issues/51)) ([3275069](https://github.com/vannt-dev/reviewproof/commit/3275069c1d66fa1369f4ef9d79fca4faab1198fb))
+* **plugin:** keep the directory copy free of install words and links ([#48](https://github.com/vannt-dev/reviewproof/issues/48)) ([96c0f21](https://github.com/vannt-dev/reviewproof/commit/96c0f21d879a52be9f77792b94fe2fc50b6fa678))
+
 ## [0.11.0](https://github.com/vannt-dev/reviewproof/compare/v0.10.0...v0.11.0) (2026-12-08)
 
 
