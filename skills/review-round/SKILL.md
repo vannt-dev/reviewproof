@@ -22,7 +22,7 @@ read the message, fix what it names, and run the command again. Do not work arou
    large diff name files: `reviewproof diff <file>...`. Reads with the Read tool count too when
    reviewproof is set to watch them, but only whole,
    not cut short (a result marked `PARTIAL view` counts for nothing). Reading with
-   `cat` or Grep does not count. `reviewproof read <file> [--lines a-b]` prints a file (or a part)
+   any other tool does not count. `reviewproof read <file> [--lines a-b]` prints a file (or a part)
    at the round head and counts what it printed. A file you will not review: `reviewproof skip <file> --reason "..."`.
 4. Gates: `reviewproof gate run <name> -- <command...>` for each required gate (tests, lint,
    build). The command runs without a shell and the log is kept. A failed run stays on the
@@ -82,7 +82,7 @@ changes it, so reviewproof commands may run at the same time; none loses another
    round, `add` refuses a major or blocking finding, and `mark ... reopened` such a location, on
    a line the main session has not read itself (its own Read, the lines `reviewproof diff`
    printed, or `reviewproof read`). A minor finding is taken on the helper's word.
-4. Several pull requests: one checkout per PR (a git worktree, or a lane slot) and one agent per
+4. Several pull requests: one checkout per PR and one agent per
    PR; each PR has its own ledger, so they never wait for each other.
 5. Before `verdict`: `reviewproof status` until no gate is missing (a background gate still
    running shows as missing).
@@ -91,4 +91,4 @@ changes it, so reviewproof commands may run at the same time; none loses another
 
 Show the full draft to the person and wait. Posting is the person's decision: they run
 `reviewproof post --approved-by <name>` in their own terminal. You never run reviewproof post,
-never call `gh api` or `glab api` to post the note, and never edit the ledger by hand.
+never post the note any other way, and never edit the ledger by hand.
